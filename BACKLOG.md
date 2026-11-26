@@ -231,6 +231,31 @@ step to 2.0 (and add it to the buttons) for users who need large notes.
   competes for CPU at load; ask the tester for device model, Android version
   and browser, and whether other web audio sites stutter as well.
 
+  2026-11-26, more reports of stutter on slow tablets and computers. Looked into
+  it and added the opt-in lo-spec mode (checkbox "Enkelt läge", or `?lospec=1`
+  in a link). Findings:
+  - The synthesizer is not the problem. Rendering Biebl's Ave Maria (8 parts)
+    offline takes about 2% of real time on a desktop, and the instruments differ
+    by less than a factor of two, with choir and flute the cheapest and piano and
+    strings the dearest. A simpler soundfont would gain very little. The sf3 is
+    decoded when it is loaded, not while playing.
+  - The weak point is the route the sound takes: synth worker -> page -> audio
+    thread, one message per buffer in each direction. With the default
+    `bufferTimeInMilliseconds: 500` the queue holds only 93-186 ms of sound (the
+    setting counts interleaved stereo samples, and a refill is asked for at half).
+    Any pause of the page longer than that is a dropout. Measured in headless
+    Firefox with the page blocked on purpose: 200 ms every 500 ms loses 13% of
+    the sound, 500 ms every 1.5 s loses 21%; in lo-spec mode neither loses any,
+    nor do 800 ms pauses.
+  - Lo-spec mode: buffer setting 3000 (0.75-1.5 s queued), no animated beat
+    cursor, no note highlighting, page-turn scrolling, position reports 10 a
+    second instead of 100, and a 22050 Hz AudioContext with the "playback"
+    latency hint (not on iOS).
+  - Not tested on a real slow device. Send the link with `?lospec=1` to the
+    people who reported stutter and ask whether it helps. If it does not, the
+    remaining suspects are the AudioWorklet itself (try `player.outputMode: 1`,
+    the ScriptProcessor) and the drawing of the score (try `core.engine: 'html5'`).
+
 ## To look at after the alphaTab 1.9.0 upgrade (2026-11-24)
 
 Found while comparing all 276 scores (main library and thornblad) between

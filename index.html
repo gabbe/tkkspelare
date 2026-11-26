@@ -54,6 +54,7 @@ label{display:block;margin:4px 0}
 <button id="bmadd"></button> <button id="report" hidden></button></div>
 <div id="tracks"></div>
 <p id="status"></p>
+<label id="lospecrow"><input type="checkbox" id="lospec"> <span data-t="lospec"></span></label>
 <p data-t="keysHint" style="font-size:11px;color:#666"></p>
 <pre id="notes" style="white-space:pre-wrap;font-size:11px;color:#666"></pre>
 </div>
@@ -80,6 +81,9 @@ const T={
  rootFolder:'Övrigt', fixtureFolder:'Test', notesHeading:'Anmärkningar från förberedningen (för digitaliserarna):',
  bookmarksHeading:'Bokmärken', rehearsalMark:(bar,name)=>`${name} (takt ${bar})`, bookmarkAdd:bar=>`Bokmärk takt ${bar}`,
  keysHint:'Tangenter: mellanslag spela/pausa · ← → takt · Home början · + − zoom',
+ lospec:'Enkelt läge för långsamma enheter (sidan laddas om)',
+ lospecHint:'Prova om ljudet hackar. Större ljudbuffert, enklare ljud och markör, och bladvändning i stället för mjuk rullning. Ändringar i mixern hörs med någon sekunds fördröjning.',
+ lospecOn:' – enkelt läge',
  panelHide:'Dölj kontrollerna', panelShow:'Visa kontrollerna',
  zoomOut:'Zooma ut (fler takter)', zoomIn:'Zooma in (större noter)', zoomReset:'Tillbaka till standardstorlek', bookmarkName:bar=>`Namn på bokmärket (takt ${bar}):`, bookmarkRemove:'ta bort',
  report:bar=>`Rapportera fel i takt ${bar}`, reportEmail:'gabriel_tkkspelare@thornblad.com',
@@ -108,6 +112,47 @@ const smallScreen=matchMedia('(max-width:700px), (max-height:500px)');
 const defaultZoom=()=>smallScreen.matches?0.6:0.9;
 const storedZoom=()=>{ try{const v=parseFloat(localStorage.getItem(zoomKey)); return zoomSteps.includes(v)?v:null;}catch(e){return null;} };
 settings.display.scale=storedZoom()||defaultZoom();
+
+// ---- Lo-spec mode ("Enkelt läge"): opt-in, for devices where playback stutters ----
+// alphaTab synthesises in a worker, but every buffer travels worker -> page -> audio
+// thread, and with the default 500 ms setting only 0.1-0.2 s of sound is queued ahead.
+// Whenever the page is busy for longer than that (drawing the score, moving the
+// cursor, scrolling), the sound drops out. Lo-spec mode queues 0.75-1.5 s ahead and
+// gives the page less to do while playing. The price, and the reason it is not the
+// default: mixer and tempo changes are heard only when the queue has played out.
+// Chosen with the checkbox, or with ?lospec=1 / ?lospec=0 in a link; remembered in
+// this browser. The settings are fixed when the player is created, hence the reload.
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const loKey='korspelare.lospec';
+const lospec=(()=>{
+ const url=new URL(location.href), q=url.searchParams.get('lospec');
+ try{
+  if(q==='1'||q==='0'){ localStorage.setItem(loKey,q); url.searchParams.delete('lospec'); history.replaceState(null,'',url); }
+  return localStorage.getItem(loKey)==='1';
+ }catch(e){ return q==='1'; }
+})();
+$('#lospec').checked=lospec; $('#lospecrow').title=T.lospecHint;
+$('#lospec').onchange=e=>{ try{localStorage.setItem(loKey,e.target.checked?'1':'0');}catch(err){} location.reload(); };
+if(lospec){
+ Object.assign(settings.player,{
+  bufferTimeInMilliseconds:3000,
+  // no gliding beat cursor and no recolouring of the sounding notes: the bar cursor stays
+  enableAnimatedBeatCursor:false, enableElementHighlighting:false,
+  // 2 = ScrollMode.OffScreen: turn the page when the cursor leaves it, in one jump
+  scrollMode:2, nativeBrowserSmoothScroll:false, scrollSpeed:0,
+  // position reports from the audio thread: 10 a second instead of 100
+  positionUpdateIntervalInMilliseconds:100
+ });
+ // Half the sample rate halves the synthesizer's work (the SONiVOX samples hold little
+ // above 11 kHz anyway), and 'playback' asks the browser for a larger, safer output
+ // buffer. alphaTab creates its AudioContext without options, so wrap the constructor.
+ // Not on iOS, where alphaTab already works around sample-rate trouble of its own.
+ const AC=window.AudioContext;
+ if(AC&&!isIOS){
+  window.AudioContext=function(o){ try{return new AC({sampleRate:22050,latencyHint:'playback',...o});}catch(e){return new AC(o);} };
+  window.AudioContext.prototype=AC.prototype;
+ }
+}
 const api=new alphaTab.AlphaTabApi($('#at'),settings);
 let score=null;
 // Mixer state lives here, not in the synth: alphaTab re-applies its own idea of the
@@ -160,9 +205,10 @@ let loadedText='';
 // Must be registered before the first load: registering later hits an alphaTab bug
 // (infinite recursion in the loadedMidiInfo getter of the worker proxy).
 api.midiLoaded.on(()=>applyMix());
-api.playerReady.on(()=>$('#status').textContent=loadedText+T.audioReady);
+api.playerReady.on(()=>$('#status').textContent=loadedText+T.audioReady+(lospec?T.lospecOn:''));
 api.error.on(e=>{$('#status').textContent=T.error+e.message;console.error(e)});
-api.playerPositionChanged.on(e=>{const p=$('#pos'); if(p) p.textContent=Math.round(e.currentTime/1000)+'s / '+Math.round(e.endTime/1000)+'s'});
+// Position events arrive up to 100 times a second: only touch the page when the text changes.
+api.playerPositionChanged.on(e=>{const p=$('#pos'), t=Math.round(e.currentTime/1000)+'s / '+Math.round(e.endTime/1000)+'s'; if(p&&p.textContent!==t) p.textContent=t;});
 
 // The open song is kept in the URL hash (survives a refresh, can be shared as a link)
 // and in localStorage (opens again next visit). Precedence: hash, stored, first entry.
@@ -290,15 +336,16 @@ function paintBookmarks(){
   const rm=document.createElement('button'); rm.textContent='×'; rm.title=T.bookmarkRemove; rm.onclick=()=>saveBookmarks(bookmarks().filter(x=>x.bar!==b.bar));
   row.appendChild(go); row.appendChild(rm); box.appendChild(row);
  });
- $('#bmadd').textContent=T.bookmarkAdd(currentBar());
- $('#report').textContent=T.report(currentBar()); $('#report').hidden=!T.reportEmail;
+ shownBar=currentBar(); $('#bmadd').textContent=T.bookmarkAdd(shownBar);
+ $('#report').textContent=T.report(shownBar); $('#report').hidden=!T.reportEmail;
 }
 $('#bmadd').onclick=()=>{const bar=currentBar(); const name=prompt(T.bookmarkName(bar), ''); if(name===null) return;
  saveBookmarks(bookmarks().filter(x=>x.bar!==bar).concat([{bar,name:name||''}]));};
 $('#report').onclick=()=>{const bar=currentBar(); const title=score&&score.title||currentFile;
  const url='mailto:'+T.reportEmail+'?subject='+encodeURIComponent(T.reportSubject(title,bar))+'&body='+encodeURIComponent(T.reportBody(title,bar,currentFile,$('#summary').textContent));
  location.href=url;};
-api.playerPositionChanged.on(()=>{const b=currentBar(); $('#bmadd').textContent=T.bookmarkAdd(b); $('#report').textContent=T.report(b);});
+let shownBar=0;
+api.playerPositionChanged.on(()=>{const b=currentBar(); if(b===shownBar) return; shownBar=b; $('#bmadd').textContent=T.bookmarkAdd(b); $('#report').textContent=T.report(b);});
 
 // ---- Keyboard: space always toggles playback, whatever was clicked last ----
 const typing=el=>el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!['range','checkbox'].includes(el.type)));
@@ -363,7 +410,6 @@ paintZoom();
 // "playback" like a media app: the Audio Session API where Safari has it (16.4+), and
 // also a silent, looping <audio> element started from a tap (the "unmute" technique).
 // iOS only, so Android does not show a media notification for the silent clip.
-const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(isIOS){
  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
  // half a second of 8 kHz 16-bit mono silence as a WAV, so there is no file to serve
