@@ -26,8 +26,8 @@ small change.
 - Change the instrument for all parts (piano, choir, organ, strings ...)
 - Lo-spec mode ("Enkelt läge") for slow tablets and computers where playback
   stutters: a checkbox at the bottom of the panel, or `?lospec=1` in a link
-  (`?lospec=0` turns it off again). It queues more sound ahead, halves the
-  sample rate and gives the page less to do while playing. Off by default,
+  (`?lospec=0` turns it off again). It queues more sound ahead and gives the
+  page less to do while playing. Off by default,
   since mixer and tempo changes are then heard about a second late.
 - Repeats and D.C./D.S. al Coda are played in the right order
 - Rehearsal marks from the score listed as jump targets, and bookmarks per

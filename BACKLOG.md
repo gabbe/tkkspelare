@@ -249,8 +249,12 @@ step to 2.0 (and add it to the buttons) for users who need large notes.
     nor do 800 ms pauses.
   - Lo-spec mode: buffer setting 3000 (0.75-1.5 s queued), no animated beat
     cursor, no note highlighting, page-turn scrolling, position reports 10 a
-    second instead of 100, and a 22050 Hz AudioContext with the "playback"
-    latency hint (not on iOS).
+    second instead of 100.
+  - The first version also ran the AudioContext at 22050 Hz to halve the
+    synthesizer's work. That gave almost no sound at all (Gabriel, Brave): the
+    synth's low-pass filter is unstable below 44.1 kHz, and nearly every buffer
+    came out as NaN, at 32000 Hz as well. Removed the same day. The earlier
+    tests had counted played frames without looking at what was in them.
   - Not tested on a real slow device. Send the link with `?lospec=1` to the
     people who reported stutter and ask whether it helps. If it does not, the
     remaining suspects are the AudioWorklet itself (try `player.outputMode: 1`,

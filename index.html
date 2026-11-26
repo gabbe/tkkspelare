@@ -143,15 +143,9 @@ if(lospec){
   // position reports from the audio thread: 10 a second instead of 100
   positionUpdateIntervalInMilliseconds:100
  });
- // Half the sample rate halves the synthesizer's work (the SONiVOX samples hold little
- // above 11 kHz anyway), and 'playback' asks the browser for a larger, safer output
- // buffer. alphaTab creates its AudioContext without options, so wrap the constructor.
- // Not on iOS, where alphaTab already works around sample-rate trouble of its own.
- const AC=window.AudioContext;
- if(AC&&!isIOS){
-  window.AudioContext=function(o){ try{return new AC({sampleRate:22050,latencyHint:'playback',...o});}catch(e){return new AC(o);} };
-  window.AudioContext.prototype=AC.prototype;
- }
+ // The audio itself is left alone. Do not lower the AudioContext sample rate to save
+ // work: alphaTab's low-pass filter is only stable at 44.1 kHz and up, and at 22050 or
+ // 32000 Hz most buffers come out as NaN, which is silence (tried 2026-11-26).
 }
 const api=new alphaTab.AlphaTabApi($('#at'),settings);
 let score=null;
