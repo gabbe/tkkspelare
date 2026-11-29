@@ -255,10 +255,16 @@ step to 2.0 (and add it to the buttons) for users who need large notes.
     synth's low-pass filter is unstable below 44.1 kHz, and nearly every buffer
     came out as NaN, at 32000 Hz as well. Removed the same day. The earlier
     tests had counted played frames without looking at what was in them.
-  - Not tested on a real slow device. Send the link with `?lospec=1` to the
-    people who reported stutter and ask whether it helps. If it does not, the
-    remaining suspects are the AudioWorklet itself (try `player.outputMode: 1`,
-    the ScriptProcessor) and the drawing of the score (try `core.engine: 'html5'`).
+  - Confirmed 2026-11-29: one of the users who reported the stutter, on an
+    older tablet, says the problems are gone in lo-spec mode (link with
+    `?lospec=1`). Device model and browser not recorded. Should it turn out not
+    to be enough on some other device, the remaining suspects are the
+    AudioWorklet itself (try `player.outputMode: 1`, the ScriptProcessor) and
+    the drawing of the score (try `core.engine: 'html5'`).
+  - Stutter on Gabriel's own laptop (Brave, Bluetooth earbuds) was mostly not
+    the player: the GNOME Bluetooth settings window was open, which keeps the
+    adapter scanning. Much better once it was closed. Worth asking about
+    Bluetooth when someone reports choppy sound.
 
 ## To look at after the alphaTab 1.9.0 upgrade (2026-11-24)
 
