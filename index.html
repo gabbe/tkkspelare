@@ -77,7 +77,7 @@ const T={
  pan:'Pan:', left:'Vänster', center:'Mitt', right:'Höger', volume:'Volym',
  sumSolo:'Solo: ', sumMute:'Tyst: ', sumDamped:'Dämpat: ', sumPan:'Pan: ', panLeft:'vänster', panRight:'höger',
  sumNeutral:'Alla stämmor hörs lika, i mitten.',
- presets:[['','(som i filen)'],['0','Piano'],['52','Kör (aahs)'],['53','Röst (oohs)'],['19','Kyrkorgel'],['73','Flöjt'],['48','Stråkar']],
+ presets:[['','(som i filen)'],['0','Piano'],['53','Röst (oohs)'],['ww','Träblås (oboe, klarinett, fagott)']],
  rootFolder:'Övrigt', fixtureFolder:'Test', notesHeading:'Anmärkningar från förberedningen (för digitaliserarna):',
  bookmarksHeading:'Bokmärken', rehearsalMark:(bar,name)=>`${name} (takt ${bar})`, bookmarkAdd:bar=>`Bokmärk takt ${bar}`,
  keysHint:'Tangenter: mellanslag spela/pausa · ← → takt · Home början · + − zoom',
@@ -99,9 +99,19 @@ T.presets.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o
 
 const main=$('#main');
 // Everything alphaTab needs is served from vendor/ (see vendor_alphatab.py); no CDN at runtime.
+// Soundfont trial: ?sf=generaluser in the link loads GeneralUser GS, cut down to the
+// instruments the choir uses and compressed (1.8 MB, made by trim_soundfont.py), instead of
+// SONiVOX (1 MB), to compare the two by ear. Not remembered; without the parameter
+// nothing changes.
+// GeneralUser GS plays 6-16 dB quieter than SONiVOX (median 10 dB over the 22 current
+// scores, 2026-11-29), so its master volume is raised. 2.5 (+8 dB) is as far as it goes
+// before the loudest score (Jingle bells, peak 0.44 at volume 1) starts to clip.
+const soundFonts={sonivox:{file:'sonivox.sf3',gain:1},generaluser:{file:'GeneralUser-GS-kor.sf3',gain:2.5}};
+const soundFont=soundFonts[new URLSearchParams(location.search).get('sf')]||soundFonts.sonivox;
+const soundFontFile=soundFont.file;
 const settings={
  core:{scriptFile:new URL('vendor/alphaTab.js?v=1.9.0',location.href).href,fontDirectory:new URL('vendor/font/',location.href).href},
- player:{enablePlayer:true,enableCursor:true,soundFont:new URL('vendor/soundfont/sonivox.sf3',location.href).href,scrollElement:main},
+ player:{enablePlayer:true,enableCursor:true,soundFont:new URL('vendor/soundfont/'+soundFontFile,location.href).href,scrollElement:main},
  display:{layoutMode:'page',scale:0.9}
 };
 // Zoom: the user's choice is remembered in this browser; without one, small screens
@@ -188,7 +198,7 @@ function trackNamesOnEverySystem(s){
  ss.scoreConfig.barNumber=M.BarNumberDisplay.AllBars;
 }
 api.scoreLoaded.on(s=>{
- score=s; saved=null; fixJumps(s); fixEndingRepeats(s); trackNamesOnEverySystem(s);
+ score=s; saved=null; fixJumps(s); fixEndingRepeats(s); trackNamesOnEverySystem(s); rememberPrograms(s); $('#preset').value='';
  mix={vol:s.tracks.map(()=>1),mute:s.tracks.map(()=>false),solo:s.tracks.map(()=>false),pan:s.tracks.map(()=>8)};
  api.renderTracks(s.tracks); renderTracks();
  currentFile=$('#file').value||currentFile; paintBookmarks();
@@ -199,6 +209,7 @@ let loadedText='';
 // Must be registered before the first load: registering later hits an alphaTab bug
 // (infinite recursion in the loadedMidiInfo getter of the worker proxy).
 api.midiLoaded.on(()=>applyMix());
+api.playerReady.on(()=>{api.masterVolume=soundFont.gain;});
 api.playerReady.on(()=>$('#status').textContent=loadedText+T.audioReady+(lospec?T.lospecOn:''));
 api.error.on(e=>{$('#status').textContent=T.error+e.message;console.error(e)});
 // Position events arrive up to 100 times a second: only touch the page when the text changes.
@@ -241,12 +252,35 @@ $('#metro').onchange=e=>api.metronomeVolume=e.target.checked?1:0;
 const setSpeed=v=>{api.playbackSpeed=v/100;$('#speed').value=v;$('#speedv').textContent=v};
 $('#speed').oninput=e=>setSpeed(+e.target.value);
 $('#speedreset').onclick=()=>setSpeed(100);
+// ---- Instrument presets ----
+// The importer stores the file's instrument both in playbackInfo.program and as a beat
+// automation, which overrides the program at tick 0, so both are changed together.
+// The file's own values are remembered when a score is loaded, for "(som i filen)" and
+// for parts a preset leaves alone.
+const eachInstrumentAutomation=(t,f)=>{const AT=alphaTab.model.AutomationType;
+ t.staves.forEach(st=>st.bars.forEach(b=>b.voices.forEach(v=>v.beats.forEach(bt=>bt.automations.forEach(a=>{if(a.type===AT.Instrument)f(a);})))));};
+function rememberPrograms(s){ s.tracks.forEach(t=>{t.fileProgram=t.playbackInfo.program; eachInstrumentAutomation(t,a=>a.fileValue=a.value);}); }
+function setProgram(t,prog){   // prog null: back to the file's instrument
+ t.playbackInfo.program=prog===null?t.fileProgram:prog;
+ eachInstrumentAutomation(t,a=>a.value=prog===null?a.fileValue:prog);
+}
+// Woodwinds by register, as in the MuseScore files that already use them (A babe is
+// born): soprano oboe (68), alto and tenor clarinet (71), bass bassoon (70). The voice
+// is read from the part name (Sopran 1, S2, Alto, Trio Tenor 1, T/B 3, Bas, Baryton ...);
+// parts that are not a voice (piano, organ, "Solo") keep the file's instrument.
+function woodwindFor(name){
+ const n=(name||'').trim().toLowerCase().replace(/^trio\s+/,'');
+ if(/^(s(\d|\b)|sopran|mezzo)/.test(n)) return 68;
+ if(/^(a(\d|\b)|alt|t(\d|\b)|ten|tén)/.test(n)) return 71;
+ if(/^(b(\d|\b)|bas|bar)/.test(n)) return 70;
+ return null;
+}
+// Voice oohs (53) goes on the sung parts only, so the accompaniment keeps the file's
+// instrument. A part named "Solo" is a voice too, although its register is unknown.
+const isVoice=name=>woodwindFor(name)!==null||/\bsolo\b/i.test(name||'');
 $('#preset').onchange=e=>{
- if(e.target.value==='')return; const prog=+e.target.value; const AT=alphaTab.model.AutomationType;
- score.tracks.forEach(t=>{t.playbackInfo.program=prog;
-  // The importer also stores the file's instrument as a beat automation, which
-  // overrides playbackInfo.program at tick 0, so update those too.
-  t.staves.forEach(st=>st.bars.forEach(b=>b.voices.forEach(v=>v.beats.forEach(bt=>bt.automations.forEach(a=>{if(a.type===AT.Instrument)a.value=prog;})))))});
+ const v=e.target.value;
+ score.tracks.forEach(t=>setProgram(t, v===''?null : v==='ww'?woodwindFor(t.name) : v==='53'?(isVoice(t.name)?53:null) : +v));
  regenerate();
 };
 
