@@ -99,15 +99,14 @@ T.presets.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o
 
 const main=$('#main');
 // Everything alphaTab needs is served from vendor/ (see vendor_alphatab.py); no CDN at runtime.
-// Soundfont trial: ?sf=generaluser in the link loads GeneralUser GS, cut down to the
-// instruments the choir uses and compressed (1.8 MB, made by trim_soundfont.py), instead of
-// SONiVOX (1 MB), to compare the two by ear. Not remembered; without the parameter
-// nothing changes.
+// Soundfont: GeneralUser GS, cut down to the instruments the choir uses and compressed
+// (1.8 MB, made by trim_soundfont.py). Default since 2026-12-01, after a trial by ear
+// against SONiVOX (1 MB), which ?sf=sonivox in the link still loads. Not remembered.
 // GeneralUser GS plays 6-16 dB quieter than SONiVOX (median 10 dB over the 22 current
 // scores, 2026-11-29), so its master volume is raised. 2.5 (+8 dB) is as far as it goes
 // before the loudest score (Jingle bells, peak 0.44 at volume 1) starts to clip.
 const soundFonts={sonivox:{file:'sonivox.sf3',gain:1},generaluser:{file:'GeneralUser-GS-kor.sf3',gain:2.5}};
-const soundFont=soundFonts[new URLSearchParams(location.search).get('sf')]||soundFonts.sonivox;
+const soundFont=soundFonts[new URLSearchParams(location.search).get('sf')]||soundFonts.generaluser;
 const soundFontFile=soundFont.file;
 const settings={
  core:{scriptFile:new URL('vendor/alphaTab.js?v=1.9.0',location.href).href,fontDirectory:new URL('vendor/font/',location.href).href},

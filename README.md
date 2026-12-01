@@ -173,7 +173,8 @@ runtime. The build is used unmodified. (Up to 1.8.4 the script was
 `patch_alphatab.py` and also patched the playback order; 1.9.0 finishes the
 repeats before a D.C./D.S. on the same bar by itself.)
 
-It also builds the soundfont for the `?sf=generaluser` trial. GeneralUser GS
+It also builds the player's default soundfont (`?sf=sonivox` in the link
+loads the SONiVOX one instead). GeneralUser GS
 (32 MB) is downloaded to `vendor-src/`, which is not deployed, and
 `trim_soundfont.py` cuts it down to the instruments the scores use and
 compresses it to `vendor/soundfont/GeneralUser-GS-kor.sf3` (1.8 MB). This step

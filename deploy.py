@@ -35,7 +35,7 @@ def main():
         cmd = [sys.executable, str(HERE / 'sync.py')] + (['--instance', a.instance] if a.instance else [])
         cmd += ([] if a.all or a.instance else ['--only-current']) + (['--force'] if a.force else [])
         if subprocess.run(cmd).returncode != 0: sys.exit('sync failed, nothing uploaded')
-    for must in ['index.html', 'library.json', 'vendor/alphaTab.js', 'vendor/soundfont/sonivox.sf3']:
+    for must in ['index.html', 'library.json', 'vendor/alphaTab.js', 'vendor/soundfont/GeneralUser-GS-kor.sf3', 'vendor/soundfont/sonivox.sf3']:
         if not at(must).exists(): sys.exit(f'missing {must}; run vendor_alphatab.py / sync.py first')
 
     buf = io.BytesIO()

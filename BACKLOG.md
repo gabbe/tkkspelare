@@ -304,6 +304,47 @@ comes into "Aktuellt", not before.
 
 - Instrument presets per part and soundfont selection (a better piano and
   choir sound than SONiVOX).
+  Started 2026-11-29 on branch `generaluser-soundfont`, merged into main
+  2026-12-01.
+  - Soundfont: GeneralUser GS v2.0.3 (free licence, 32 MB), first as a trial
+    behind `?sf=generaluser`, the default since 2026-12-01 (see below).
+    Gabriel: "much nicer sound" (desktop). `trim_soundfont.py` cuts it down to
+    ten instruments (piano, church organ, violin, choir aahs, voice oohs, oboe,
+    English horn, bassoon, clarinet, flute) and the metronome click, and
+    compresses it with Ogg Vorbis to 1.8 MB (`GeneralUser-GS-kor.sf3`).
+    `vendor_alphatab.py` downloads the source to `vendor-src/` and builds it;
+    that needs ffmpeg, which RADISH may not have.
+  - Checked in headless Firefox through alphaTab's audio export: the trimmed
+    sf2 gives the same samples as the full file for every kept instrument; the
+    sf3 follows it closely (correlation 0.999 or better, oboe and bassoon the
+    furthest off with the difference 29-30 dB down). Listen to the woodwinds
+    before deciding; `--quality 7` gives a larger, closer file.
+  - Every other General MIDI program plays as piano in the trimmed file,
+    because alphaTab is silent for a program the soundfont lacks. The 321
+    MuseScore files (Drive and urval-thornblad) use 17 more programs, most in
+    one or a few scores (saxophones, strings, guitar, horn, ...). Add them with
+    `--keep` when such a score comes into "Aktuellt". A percussion staff is
+    silent: only the metronome key is left of the drum kit.
+  - Level: GeneralUser GS plays 6-16 dB quieter than SONiVOX (median 10 dB over
+    the 22 current scores), so the master volume is 2.5 (+8 dB) for it. That is
+    as far as it goes before the loudest score (Jingle bells) clips; the
+    quietest (Biebl, Gläns över sjö och strand, O radiant dawn) stay about 8 dB
+    below SONiVOX. SONiVOX itself already clips in the loudest scores (peaks up
+    to 1.1, 1.5 with piano). The raised volume was not measured, only derived
+    from the levels; check by ear.
+  - Instrument list is now "(som i filen)", Piano, Röst (oohs) and Träblås:
+    woodwinds by register as in A babe is born (soprano oboe, alto and tenor
+    clarinet, bass bassoon), read from the part name. Oohs and Träblås leave
+    the accompaniment alone, Piano changes every part. "(som i filen)" restores
+    the file's instruments, and the choice is reset when another score is
+    loaded. Kör (aahs), Kyrkorgel, Flöjt and Stråkar are gone from the list.
+    A choice per part is not done.
+  - Still to do: listen on a phone and on one of the slow tablets (load time
+    over the network and memory were only measured on a desktop, with the full
+    file), try it together with lo-spec mode.
+  - 2026-12-01: deployed, Gabriel listened ("works fine") and made GeneralUser
+    GS the default. `?sf=sonivox` loads the old soundfont, as a way back if a
+    tester's device struggles; deploy.py requires both files.
 - Braille: page/line references, the page-turn mark, the syllable marking
   seen in Herr, wenn ich nur dich habe; waiting for Niklas's answers. See
   the BRF workflow notes.
