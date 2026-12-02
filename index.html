@@ -26,7 +26,12 @@ body.collapsed #side{display:none}
 #zoomv{min-width:3.6em}
 #main{overflow:auto;position:relative;flex:1;min-height:0}
 .track,.panel{border:1px solid #ddd;padding:6px;margin:6px 0;border-radius:6px}
-.track b{display:block}
+h1{font-size:1.17em;margin:1em 0}
+h2,h3{font-size:inherit;margin:0}
+#tracksHeading{margin-top:10px}
+.row{margin:4px 0}
+.row label{display:inline}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button{margin:2px;border:1px solid #999;background:#f4f4f4;border-radius:4px;padding:2px 8px;cursor:pointer}
 button.on{background:#2b6cb0;color:#fff;border-color:#2b6cb0}
 button.mark{background:#fff3c4;border-color:#d8b64a}
@@ -37,31 +42,34 @@ button.mark{background:#fff3c4;border-color:#d8b64a}
 label{display:block;margin:4px 0}
 #summary{background:#eef;padding:6px;border-radius:6px;margin:6px 0;min-height:2.5em}
 </style></head><body>
-<div id="side">
-<h3 id="heading"></h3>
+<main id="side">
+<h1 id="heading"></h1>
 <label><span data-t="file"></span>
-<select id="file" style="max-width:290px"></select></label>
+<select id="file" style="max-width:290px" aria-describedby="fileHint"></select></label>
+<span id="fileHint" class="sr" data-t="fileHint"></span>
 <div><button id="play">▶ / ❚❚</button><button id="stop">■</button>
 <label><input type="checkbox" id="loop"> <span data-t="loop"></span></label>
 <label><input type="checkbox" id="linear"> <span data-t="linear"></span></label>
 <label><input type="checkbox" id="metro"> <span data-t="metronome"></span></label></div>
-<label><span data-t="tempo"></span> <span id="speedv">100</span>% <button id="speedreset">100%</button>
-<input type="range" id="speed" min="40" max="200" value="100"></label>
+<div class="row"><label for="speed" data-t="tempo"></label> <span id="speedv">100</span>% <button id="speedreset">100%</button><br>
+<input type="range" id="speed" min="40" max="200" value="100" aria-valuetext="100%"></div>
 <label><span data-t="preset"></span>
 <select id="preset"></select></label>
-<div id="summary"></div>
-<div id="bookmarks" class="panel"><b data-t="bookmarksHeading"></b><div id="bmlist"></div>
+<div id="summary" role="status"></div>
+<div id="bookmarks" class="panel"><h2 data-t="bookmarksHeading"></h2><div id="bmlist"></div>
 <button id="bmadd"></button> <button id="report" hidden></button></div>
+<h2 id="tracksHeading" data-t="tracksHeading"></h2>
 <div id="tracks"></div>
-<p id="status"></p>
+<p id="status" role="status"></p>
 <label id="lospecrow"><input type="checkbox" id="lospec"> <span data-t="lospec"></span></label>
 <p data-t="keysHint" style="font-size:11px;color:#666"></p>
 <pre id="notes" style="white-space:pre-wrap;font-size:11px;color:#666"></pre>
-</div>
+</main>
 <div id="score">
 <div id="toolbar"><button id="panel"></button><button id="tplay">▶ / ❚❚</button><button id="tstop">■</button><button id="mark"></button><span class="gap"></span>
 <button id="zoomout">−</button><button id="zoomv"></button><button id="zoomin">+</button></div>
-<div id="main"><div id="at"></div></div>
+<!-- The rendered score is a picture: nothing in it for a screen reader -->
+<div id="main" aria-hidden="true"><div id="at"></div></div>
 </div>
 <!-- Unmodified alphaTab build, fetched by vendor_alphatab.py -->
 <!-- The ?v= must change with the alphaTab version: page and worker have to load the same
@@ -80,7 +88,10 @@ const T={
  presets:[['','(som i filen)'],['0','Piano'],['53','Röst (oohs)'],['ww','Träblås (oboe, klarinett, fagott)']],
  rootFolder:'Övrigt', fixtureFolder:'Test', notesHeading:'Anmärkningar från förberedningen (för digitaliserarna):',
  bookmarksHeading:'Bokmärken', rehearsalMark:(bar,name)=>`${name} (takt ${bar})`, bookmarkAdd:bar=>`Bokmärk takt ${bar}`,
- keysHint:'Tangenter: mellanslag spela/pausa · ← → takt · Home början · + − zoom',
+ play:'Spela', pause:'Pausa', stop:'Stopp', speedReset:'Återställ tempo till 100%', tracksHeading:'Stämmor',
+ fileHint:'Bläddra med piltangenterna. Sången öppnas när du trycker Enter eller lämnar listan.',
+ partControl:(what,part)=>`${what}, ${part}`, bookmarkRemoveFor:(bar,name)=>`Ta bort bokmärket ${bar}: ${name}`,
+ keysHint:'Tangenter: mellanslag spela/pausa (Ctrl+mellanslag var man än står) · ← → takt · Home början · + − zoom',
  lospec:'Enkelt läge för långsamma enheter (sidan laddas om)',
  lospecHint:'Prova om ljudet hackar. Större ljudbuffert, enklare ljud och markör, och bladvändning i stället för mjuk rullning. Ändringar i mixern hörs med någon sekunds fördröjning.',
  lospecOn:' – enkelt läge',
@@ -95,6 +106,9 @@ const T={
           {title:'Testsång, oförberedd export (S/A + T/B)',file:'test/fixture.mxl'}]
 };
 const $=s=>document.querySelector(s);
+// #status and #summary are live regions (role=status): a screen reader reads every change,
+// so the text is only written when it really is different.
+const say=(sel,text)=>{ const el=$(sel); if(el.textContent!==text) el.textContent=text; };
 $('#heading').textContent=T.heading; $('#status').textContent=T.loading;
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t]);
 T.presets.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;$('#preset').appendChild(o);});
@@ -236,7 +250,7 @@ api.scoreLoaded.on(s=>{
  mix={vol:s.tracks.map(()=>1),mute:s.tracks.map(()=>false),solo:s.tracks.map(()=>false),pan:s.tracks.map(()=>8)};
  api.renderTracks(s.tracks); renderTracks();
  currentFile=$('#file').value||currentFile; paintBookmarks();
- loadedText=T.loaded(s.title,s.tracks.length); $('#status').textContent=loadedText;
+ loadedText=T.loaded(s.title,s.tracks.length); say('#status',loadedText);
  if($('#linear').checked) setLinear(true);
 });
 let loadedText='';
@@ -244,8 +258,8 @@ let loadedText='';
 // (infinite recursion in the loadedMidiInfo getter of the worker proxy).
 api.midiLoaded.on(()=>applyMix());
 api.playerReady.on(()=>{api.masterVolume=soundFont.gain;});
-api.playerReady.on(()=>$('#status').textContent=loadedText+T.audioReady+(lospec?T.lospecOn:''));
-api.error.on(e=>{$('#status').textContent=T.error+e.message;console.error(e)});
+api.playerReady.on(()=>say('#status',loadedText+T.audioReady+(lospec?T.lospecOn:'')));
+api.error.on(e=>{say('#status',T.error+e.message);console.error(e)});
 // Position events arrive up to 100 times a second: only touch the page when the text changes.
 api.playerPositionChanged.on(e=>{const p=$('#pos'), t=Math.round(e.currentTime/1000)+'s / '+Math.round(e.endTime/1000)+'s'; if(p&&p.textContent!==t) p.textContent=t;});
 
@@ -261,7 +275,17 @@ function selectSong(file){
  try{localStorage.setItem(songKey,it.file);}catch(e){}
  api.load(it.file);
 }
-$('#file').onchange=e=>selectSong(e.target.value);
+// With the keyboard, a closed list changes its value on every arrow key, which would
+// load every score on the way to the wanted one. A change made while a key is down is
+// therefore held until Enter or until the list is left. Picking with the mouse, a touch
+// picker or an opened list (which reports only the final choice) loads at once.
+let fileKey=false, filePending=false;
+const openPending=()=>{ if(filePending){ filePending=false; selectSong($('#file').value); } };
+$('#file').addEventListener('keydown',e=>{ if(e.key==='Enter') openPending(); else if(!e.altKey) fileKey=true; });
+$('#file').addEventListener('keyup',()=>fileKey=false);
+$('#file').addEventListener('pointerdown',()=>fileKey=false);
+$('#file').addEventListener('blur',()=>{ fileKey=false; openPending(); });
+$('#file').onchange=e=>{ if(fileKey) filePending=true; else{ filePending=false; selectSong(e.target.value); } };
 window.addEventListener('hashchange',()=>{ const f=songFromHash(); if(f&&f!==currentFile) selectSong(f); });
 // Library: library.json (written by sync.py, git-ignored) lists {title, file, folder,
 // current, warnings}. Grouped by folder, current repertoire first. Without a library
@@ -280,10 +304,17 @@ fetch('library.json').then(r=>r.ok?r.json():[]).catch(()=>[]).then(lib=>{
 });
 $('#play').onclick=$('#tplay').onclick=()=>api.playPause();
 $('#stop').onclick=$('#tstop').onclick=()=>api.stop();
+// The buttons show symbols; a screen reader gets words, and for play/pause the word
+// for what the button does now (1 = PlayerState.Playing).
+const namePlay=playing=>['#play','#tplay'].forEach(s=>$(s).setAttribute('aria-label',playing?T.pause:T.play));
+['#play','#tplay'].forEach(s=>$(s).setAttribute('aria-keyshortcuts','Control+Space'));
+namePlay(false); ['#stop','#tstop'].forEach(s=>$(s).setAttribute('aria-label',T.stop));
+api.playerStateChanged.on(e=>namePlay(e.state===1));
+$('#speedreset').setAttribute('aria-label',T.speedReset);
 $('#loop').onchange=e=>{api.isLooping=e.target.checked; if(e.target.checked){$('#linear').checked=true;} setLinear($('#linear').checked);};
 $('#linear').onchange=e=>setLinear(e.target.checked);
 $('#metro').onchange=e=>api.metronomeVolume=e.target.checked?1:0;
-const setSpeed=v=>{api.playbackSpeed=v/100;$('#speed').value=v;$('#speedv').textContent=v};
+const setSpeed=v=>{api.playbackSpeed=v/100;$('#speed').value=v;$('#speed').setAttribute('aria-valuetext',v+'%');$('#speedv').textContent=v};
 $('#speed').oninput=e=>setSpeed(+e.target.value);
 $('#speedreset').onclick=()=>setSpeed(100);
 // ---- Instrument presets ----
@@ -395,7 +426,7 @@ function paintBookmarks(){
  bookmarks().sort((a,b)=>a.bar-b.bar).forEach(b=>{
   const row=document.createElement('div');
   const go=document.createElement('button'); go.textContent=`${b.bar}: ${b.name}`; go.onclick=()=>gotoBar(b.bar);
-  const rm=document.createElement('button'); rm.textContent='×'; rm.title=T.bookmarkRemove; rm.onclick=()=>saveBookmarks(bookmarks().filter(x=>x.bar!==b.bar));
+  const rm=document.createElement('button'); rm.textContent='×'; rm.title=T.bookmarkRemove; rm.setAttribute('aria-label',T.bookmarkRemoveFor(b.bar,b.name)); rm.onclick=()=>saveBookmarks(bookmarks().filter(x=>x.bar!==b.bar));
   row.appendChild(go); row.appendChild(rm); box.appendChild(row);
  });
  shownBar=currentBar(); $('#bmadd').textContent=T.bookmarkAdd(shownBar);
@@ -417,7 +448,7 @@ api.playerPositionChanged.on(()=>{const b=currentBar(); if(b===shownBar) return;
 let markStart=null, marking=false;
 function setMarking(on){
  marking=on; markStart=null;
- $('#mark').classList.toggle('on',on); $('#mark').textContent=on?T.markFirst:T.mark;
+ $('#mark').classList.toggle('on',on); $('#mark').setAttribute('aria-pressed',on); $('#mark').textContent=on?T.markFirst:T.mark;
 }
 function barsRange(a,b){
  const mbs=api.tickCache.masterBars, s=mbs.find(m=>m.masterBar.index===Math.min(a,b)), e=mbs.find(m=>m.masterBar.index===Math.max(a,b));
@@ -443,20 +474,37 @@ api.beatMouseUp.on(beat=>{
 });
 $('#mark').onclick=()=>setMarking(!marking); $('#mark').title=T.markHint; setMarking(false);
 
-// ---- Keyboard: space always toggles playback, whatever was clicked last ----
+// ---- Keyboard: space toggles playback, whatever was clicked last ----
+// The exception is a control that was reached with the keyboard (Tab, or a screen reader
+// in focus mode): there space and Home must do what they always do on a button, a
+// checkbox, a list or a slider. The page keeps track itself of whether focus came from a
+// click or tap: :focus-visible will not do, since it starts to match a clicked button as
+// soon as any key is pressed (tried 2026-12-02).
 const typing=el=>el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!['range','checkbox'].includes(el.type)));
+let pointerActive=false, pointerFocused=null;
+document.addEventListener('pointerdown',()=>pointerActive=true,true);
+document.addEventListener('keydown',()=>pointerActive=false,true);
+document.addEventListener('focusin',e=>pointerFocused=pointerActive?e.target:null);
+const keyboardFocused=el=>!!(el&&el.matches&&el.matches('button,input,select,a[href]')&&el!==pointerFocused);
+// Ctrl+space plays and pauses wherever focus is, and leaves focus alone: with the keyboard
+// some control nearly always has focus, and plain space belongs to that control.
+let ctrlSpace=false;
 document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&e.ctrlKey&&!e.altKey&&!e.metaKey){ e.preventDefault(); ctrlSpace=true; if(!e.repeat) api.playPause(); return; }
  if(typing(e.target)) return;
- const onControl=e.target&&['INPUT','SELECT'].includes(e.target.tagName);
- if(e.code==='Space'){ e.preventDefault(); if(e.target&&e.target.blur) e.target.blur(); api.playPause(); }
- else if(e.code==='Home'){ e.preventDefault(); api.tickPosition=0; api.scrollToCursor(); }
+ const onControl=e.target&&['INPUT','SELECT'].includes(e.target.tagName), byKeyboard=keyboardFocused(e.target);
+ if(e.code==='Space'){ if(byKeyboard) return; e.preventDefault(); if(e.target&&e.target.blur) e.target.blur(); api.playPause(); }
+ else if(e.code==='Home'){ if(byKeyboard&&onControl) return; e.preventDefault(); api.tickPosition=0; api.scrollToCursor(); }
  else if(!onControl&&e.code==='ArrowLeft'){ e.preventDefault(); gotoBar(Math.max(1,currentBar()-1)); }
  else if(!onControl&&e.code==='ArrowRight'){ e.preventDefault(); gotoBar(currentBar()+1); }
  else if(!onControl&&!e.ctrlKey&&!e.metaKey&&['+','-'].includes(e.key)){ e.preventDefault(); stepZoom(e.key==='+'?1:-1); }
 });
-// a focused button would still fire its click on keyup after a space
-document.addEventListener('keyup',e=>{ if(e.code==='Space'&&!typing(e.target)) e.preventDefault(); });
-document.addEventListener('click',e=>{ if(e.target&&e.target.tagName==='BUTTON') e.target.blur(); });
+// a button focused by a click would still fire its click on keyup after a space.
+// Focus is left where it is after a click: taking it away (as was done here before)
+// throws a keyboard or screen reader user back to the top of the page.
+// (the same goes for Ctrl+space on any control, also when Ctrl is let go of first)
+document.addEventListener('keyup',e=>{ if(e.code!=='Space') return;
+ if(ctrlSpace||(!typing(e.target)&&!keyboardFocused(e.target))) e.preventDefault(); ctrlSpace=false; });
 
 // ---- Collapsible control panel ----
 // The user's choice is remembered in this browser. Without a choice the panel starts
@@ -466,7 +514,7 @@ document.addEventListener('click',e=>{ if(e.target&&e.target.tagName==='BUTTON')
 const panelKey='korspelare.panel', shortScreen=matchMedia('(max-height:500px)');
 function setPanel(open){
  document.body.classList.toggle('collapsed',!open);
- $('#panel').textContent=open?'☰ ◂':'☰ ▸'; $('#panel').title=open?T.panelHide:T.panelShow;
+ $('#panel').textContent=open?'☰ ◂':'☰ ▸'; $('#panel').title=open?T.panelHide:T.panelShow; $('#panel').setAttribute('aria-label',$('#panel').title);
 }
 const storedPanel=()=>{ try{return localStorage.getItem(panelKey);}catch(e){return null;} };
 const defaultPanel=()=>{ const s=storedPanel(); setPanel(s?s==='open':!shortScreen.matches); };
@@ -479,7 +527,7 @@ $('#panel').onclick=()=>{ const open=document.body.classList.contains('collapsed
 // click; the label updates at once. Afterwards the view returns to the cursor.
 let zoom=settings.display.scale, zoomTimer=0, zoomPending=false;
 function paintZoom(){
- $('#zoomv').textContent=Math.round(zoom*100)+'%';
+ $('#zoomv').textContent=Math.round(zoom*100)+'%'; $('#zoomv').setAttribute('aria-label',Math.round(zoom*100)+'%, '+T.zoomReset);
  $('#zoomout').disabled=zoom<=zoomSteps[0]; $('#zoomin').disabled=zoom>=zoomSteps[zoomSteps.length-1];
 }
 function setZoom(v,remember){
@@ -497,6 +545,7 @@ api.renderFinished.on(()=>{ if(zoomPending){ zoomPending=false; api.scrollToCurs
 $('#zoomout').onclick=()=>stepZoom(-1); $('#zoomin').onclick=()=>stepZoom(1);
 $('#zoomv').onclick=()=>setZoom(defaultZoom(),false);
 $('#zoomout').title=T.zoomOut; $('#zoomin').title=T.zoomIn; $('#zoomv').title=T.zoomReset;
+$('#zoomout').setAttribute('aria-label',T.zoomOut); $('#zoomin').setAttribute('aria-label',T.zoomIn);
 // turning a phone changes the default; follow it unless the user has chosen a size
 smallScreen.addEventListener('change',()=>{ if(!storedZoom()) setZoom(defaultZoom(),false); });
 paintZoom();
@@ -522,10 +571,11 @@ if(isIOS){
 // ---- Mixer UI ----
 function paint(){
  document.querySelectorAll('.track').forEach((d,i)=>{
-  d.querySelector('[data-a=solo]').classList.toggle('on',mix.solo[i]);
-  d.querySelector('[data-a=mute]').classList.toggle('on',mix.mute[i]);
-  d.querySelector('[data-a=focus]').classList.toggle('on',mix.vol[i]===1&&mix.vol.some(v=>v<1));
-  ['L','C','R'].forEach(k=>d.querySelector(`[data-a=${k}]`).classList.toggle('on',mix.pan[i]==={L:0,C:8,R:16}[k]));
+  // the colour shows the state to the eye, aria-pressed says it to a screen reader
+  const press=(a,on)=>{ const b=d.querySelector(`[data-a=${a}]`); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); };
+  press('solo',mix.solo[i]); press('mute',mix.mute[i]);
+  press('focus',mix.vol[i]===1&&mix.vol.some(v=>v<1));
+  ['L','C','R'].forEach(k=>press(k,mix.pan[i]==={L:0,C:8,R:16}[k]));
   d.querySelector('[data-a=vol]').value=Math.round(mix.vol[i]*100);
  });
  const n=i=>score.tracks[i].name;
@@ -534,17 +584,23 @@ function paint(){
  const mute=mix.mute.map((s,i)=>s?n(i):null).filter(Boolean); if(mute.length)parts.push(T.sumMute+mute.join(', '));
  const low=mix.vol.map((v,i)=>v<1?`${n(i)} ${Math.round(v*100)}%`:null).filter(Boolean); if(low.length)parts.push(T.sumDamped+low.join(', '));
  const pan=mix.pan.map((p,i)=>p!==8?`${n(i)} ${p<8?T.panLeft:T.panRight}`:null).filter(Boolean); if(pan.length)parts.push(T.sumPan+pan.join(', '));
- $('#summary').textContent=parts.length?parts.join(' · '):T.sumNeutral;
+ say('#summary',parts.length?parts.join(' · '):T.sumNeutral);
 }
 function renderTracks(){
  const box=$('#tracks');box.innerHTML='<p id="pos"></p>';
  score.tracks.forEach((t,i)=>{
   const d=document.createElement('div');d.className='track';
-  d.innerHTML=`<b>${t.name||T.part(i+1)}</b>
+  const name=t.name||T.part(i+1);
+  d.innerHTML=`<h3></h3>
    <button data-a="solo">${T.solo}</button><button data-a="mute">${T.mute}</button>
    <button data-a="focus">${T.focus}</button><br>
    ${T.pan} <button data-a="L">${T.left}</button><button data-a="C">${T.center}</button><button data-a="R">${T.right}</button><br>
    ${T.volume} <input type="range" min="0" max="100" value="100" data-a="vol">`;
+  // Every part has the same buttons, so each one is named with its part ("Solo, Tenor"):
+  // in a screen reader's list of buttons they would otherwise all read alike.
+  d.querySelector('h3').textContent=name;
+  const what={solo:T.solo,mute:T.mute,focus:T.focus,L:T.pan+' '+T.left,C:T.pan+' '+T.center,R:T.pan+' '+T.right,vol:T.volume};
+  d.querySelectorAll('[data-a]').forEach(el=>el.setAttribute('aria-label',T.partControl(what[el.dataset.a],name)));
   d.onclick=ev=>{const a=ev.target.dataset.a;if(!a||a==='vol')return;
    if(a==='solo'){mix.solo[i]=!mix.solo[i];}
    if(a==='mute'){mix.mute[i]=!mix.mute[i];}

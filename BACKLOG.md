@@ -407,3 +407,17 @@ comes into "Aktuellt", not before.
   bar 3 and Deck the hall 49–50. Workaround: `mark_short_measures` in prepare.py, which
   also makes alphaTab hide that bar's number. Check both against alphaTab `develop`
   first, and add the workarounds to the removal list above once fixed.
+
+## Screen reader support (2026-12-02)
+
+Planned, in three phases: make the controls usable with a screen reader, navigate
+by bar without the score, and a text view with lyrics per bar.
+
+Phase 1 done 2026-12-02 (not yet tested with a real screen reader, not deployed):
+names for the symbol buttons, `aria-pressed` on the on/off buttons, mixer controls
+named with their part, headings, status and mixer summary as live regions, the score
+hidden from screen readers. Focus is no longer taken away after a click. This changes
+item 3: space still plays after a mouse click or tap, but on a control reached with
+the keyboard it does what it normally does there. The song list no longer loads a
+score for every arrow key; with the keyboard it opens on Enter or when the list is
+left.

@@ -34,6 +34,8 @@ small change.
   song (stored in the browser), one click to jump back
 - Keyboard: space plays/pauses whatever was clicked last, arrows step a bar,
   Home returns to the start
+- Usable with a screen reader: named controls, on/off states, headings and spoken
+  status. A control reached with the keyboard keeps space for itself
 - "Report an error in this bar": opens the singer's mail client with song, bar
   and mixer state prefilled, addressed to the digitisers (set `reportEmail` in
   the `T` object in index.html; the button is hidden while it is empty)

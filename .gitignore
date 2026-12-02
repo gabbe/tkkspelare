@@ -25,3 +25,5 @@ Thumbs.db
 
 # machine-specific paths for sync.py
 sync.local.json
+# local planning notes, not for the public repo
+ACCESSIBILITY.md
