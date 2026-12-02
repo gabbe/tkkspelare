@@ -216,6 +216,37 @@ whether `touch-action` alone stops the page zoom there, otherwise also call
 the score can then not be pinched past the largest step, so raise the top
 step to 2.0 (and add it to the buttons) for users who need large notes.
 
+## From Gabriel (2026-12-02)
+
+### 13. Mark bars to loop on a phone (done 2026-12-02, confirmed on desktop and phone)
+
+Marking a range of bars and looping it works with a mouse, but not on a phone:
+alphaTab selects by dragging with the mouse, and on a touch screen a drag
+scrolls the page while a tap only moves the cursor.
+
+Built: a "Markera" button in the toolbar. Tap it ("Första takt?"), then the
+first and the last bar ("Sista takt?"); whole bars are marked, and the same bar
+twice loops one bar. Tapping the button again cancels. Works the same with a
+mouse. The loop follows the marked range however it was made: marking, with
+the button or by dragging, ticks "Loopa" (which also ticks "Spela utan repriser
+och hopp"); clearing it with a click or tap on the notes unticks it. A loop of
+the whole song, ticked by hand with nothing marked, survives a click that only
+moves the cursor.
+
+Two alphaTab 1.9 details found on the way:
+- The playback range is kept in ticks when the next song loads, so the marking
+  turned up somewhere odd in the next song. Changing song now clears it, and the
+  loop with it.
+- Besides the playback range, alphaTab remembers the last highlighted beats and
+  draws them again after every render (zoom, next song). Setting
+  `api.playbackRange` does not update that, so bars marked with the button are
+  also passed to `api.highlightPlaybackRange`, and clearing passes one beat to
+  itself, which draws nothing.
+
+Known gap: one bar marked with the button that holds a single beat (a whole
+note or a bar rest) loops but is not highlighted; alphaTab draws nothing for a
+range from a beat to itself.
+
 ## Device reports
 
 - Android phones: works (several testers).
