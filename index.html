@@ -59,7 +59,7 @@ label{display:block;margin:4px 0}
 <pre id="notes" style="white-space:pre-wrap;font-size:11px;color:#666"></pre>
 </div>
 <div id="score">
-<div id="toolbar"><button id="panel"></button><button id="tplay">▶ / ❚❚</button><button id="tstop">■</button><span class="gap"></span>
+<div id="toolbar"><button id="panel"></button><button id="tplay">▶ / ❚❚</button><button id="tstop">■</button><button id="mark"></button><span class="gap"></span>
 <button id="zoomout">−</button><button id="zoomv"></button><button id="zoomin">+</button></div>
 <div id="main"><div id="at"></div></div>
 </div>
@@ -70,7 +70,7 @@ label{display:block;margin:4px 0}
 <script>
 // ---- UI strings (Swedish; the choir's language). Everything the user sees is here. ----
 const T={
- heading:'Körspelare', file:'Fil:', loop:'Loopa markerat område (dra över takter)',
+ heading:'Körspelare', file:'Fil:', loop:'Loopa markerat område (dra över takter, eller Markera i raden ovanför noterna)',
  linear:'Spela utan repriser och hopp', metronome:'Metronom', tempo:'Tempo:', preset:'Instrument:',
  loading:'laddar…', loaded:(title,n)=>`Laddad: ${title||'(ingen titel)'} – ${n} stämmor`, audioReady:' – ljud klart',
  error:'FEL: ', part:i=>`Stämma ${i}`, solo:'Solo', mute:'Tyst', focus:'Dämpa övriga till 25%',
@@ -84,6 +84,8 @@ const T={
  lospec:'Enkelt läge för långsamma enheter (sidan laddas om)',
  lospecHint:'Prova om ljudet hackar. Större ljudbuffert, enklare ljud och markör, och bladvändning i stället för mjuk rullning. Ändringar i mixern hörs med någon sekunds fördröjning.',
  lospecOn:' – enkelt läge',
+ mark:'Markera', markFirst:'Första takt?', markLast:'Sista takt?',
+ markHint:'Markera takter att loopa: tryck på knappen, sedan på första och sista takten. Tryck på noterna igen för att ta bort markeringen.',
  panelHide:'Dölj kontrollerna', panelShow:'Visa kontrollerna',
  zoomOut:'Zooma ut (fler takter)', zoomIn:'Zooma in (större noter)', zoomReset:'Tillbaka till standardstorlek', bookmarkName:bar=>`Namn på bokmärket (takt ${bar}):`, bookmarkRemove:'ta bort',
  report:bar=>`Rapportera fel i takt ${bar}`, reportEmail:'gabriel_tkkspelare@thornblad.com',
@@ -406,6 +408,40 @@ $('#report').onclick=()=>{const bar=currentBar(); const title=score&&score.title
  location.href=url;};
 let shownBar=0;
 api.playerPositionChanged.on(()=>{const b=currentBar(); if(b===shownBar) return; shownBar=b; $('#bmadd').textContent=T.bookmarkAdd(b); $('#report').textContent=T.report(b);});
+
+// ---- Mark bars by tapping ----
+// alphaTab selects a range by dragging with the mouse; on a phone a drag scrolls the
+// page instead. "Markera" in the toolbar: tap it, then the first and the last bar.
+// Whole bars are marked, and the loop is switched on. alphaTab's own tap handling runs
+// first (it seeks, or clears an old range); this then sets the range.
+let markStart=null, marking=false;
+function setMarking(on){
+ marking=on; markStart=null;
+ $('#mark').classList.toggle('on',on); $('#mark').textContent=on?T.markFirst:T.mark;
+}
+function barsRange(a,b){
+ const mbs=api.tickCache.masterBars, s=mbs.find(m=>m.masterBar.index===Math.min(a,b)), e=mbs.find(m=>m.masterBar.index===Math.max(a,b));
+ return s&&e?{startTick:s.start,endTick:e.end-50}:null;
+}
+// The loop follows the marked range, however it was made (alphaTab's own handling runs
+// before these listeners). A range left after the mouse is released can only come from
+// a drag, since a plain click clears it: loop on, as after "Markera". A cleared range:
+// loop off, or it would loop the whole song. Only when a range was there before: a
+// loop of the whole song, chosen with the checkbox, survives a click that just moves
+// the cursor.
+let hadRange=false;
+const setLoop=on=>{ if($('#loop').checked!==on){ $('#loop').checked=on; $('#loop').onchange({target:$('#loop')}); } };
+api.beatMouseDown.on(()=>{ hadRange=!!api.playbackRange; });
+api.beatMouseUp.on(()=>{ if(marking) return;
+ if(api.playbackRange) setLoop(true); else if(hadRange) setLoop(false); });
+api.beatMouseUp.on(beat=>{
+ if(!marking||!beat||!api.tickCache) return;
+ const i=beat.voice.bar.masterBar.index, r=barsRange(markStart===null?i:markStart,i); if(!r) return;
+ api.playbackRange=r;
+ if(markStart===null){ markStart=i; $('#mark').textContent=T.markLast; return; }
+ setMarking(false); setLoop(true);
+});
+$('#mark').onclick=()=>setMarking(!marking); $('#mark').title=T.markHint; setMarking(false);
 
 // ---- Keyboard: space always toggles playback, whatever was clicked last ----
 const typing=el=>el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!['range','checkbox'].includes(el.type)));
