@@ -273,6 +273,9 @@ function selectSong(file){
  $('#notes').textContent=it.warnings&&it.warnings.length?T.notesHeading+'\n'+it.warnings.join('\n'):'';
  history.replaceState(null,'','#'+encodeURI(it.file));
  try{localStorage.setItem(songKey,it.file);}catch(e){}
+ // alphaTab keeps the marked range (in ticks) for the next song: clear it, and the loop
+ // with it, as a click on the notes would. Also stop a half-done "Markera".
+ setMarking(false); if(clearRange()) setLoop(false);
  api.load(it.file);
 }
 // With the keyboard, a closed list changes its value on every arrow key, which would
@@ -454,6 +457,22 @@ function barsRange(a,b){
  const mbs=api.tickCache.masterBars, s=mbs.find(m=>m.masterBar.index===Math.min(a,b)), e=mbs.find(m=>m.masterBar.index===Math.max(a,b));
  return s&&e?{startTick:s.start,endTick:e.end-50}:null;
 }
+// Setting api.playbackRange draws the highlight once, but alphaTab 1.9 keeps its own
+// note of the highlighted beats (from the last click or drag) and draws that again after
+// every render: zooming, or loading the next song. So tell it the beats as well.
+function markBars(beat,a,b){
+ const r=barsRange(a,b); if(!r) return;
+ api.playbackRange=r;
+ const bars=beat.voice.bar.staff.bars, first=bars[Math.min(a,b)].voices[0].beats, last=bars[Math.max(a,b)].voices[0].beats;
+ api.highlightPlaybackRange(first[0],last[last.length-1]);
+}
+function clearRange(){
+ if(!api.playbackRange) return false;
+ api.playbackRange=null;
+ // a "range" from a beat to itself draws nothing, now or after the next render
+ const b=score&&score.tracks[0].staves[0].bars[0].voices[0].beats[0]; if(b) api.highlightPlaybackRange(b,b);
+ return true;
+}
 // The loop follows the marked range, however it was made (alphaTab's own handling runs
 // before these listeners). A range left after the mouse is released can only come from
 // a drag, since a plain click clears it: loop on, as after "Markera". A cleared range:
@@ -467,8 +486,8 @@ api.beatMouseUp.on(()=>{ if(marking) return;
  if(api.playbackRange) setLoop(true); else if(hadRange) setLoop(false); });
 api.beatMouseUp.on(beat=>{
  if(!marking||!beat||!api.tickCache) return;
- const i=beat.voice.bar.masterBar.index, r=barsRange(markStart===null?i:markStart,i); if(!r) return;
- api.playbackRange=r;
+ const i=beat.voice.bar.masterBar.index;
+ markBars(beat,markStart===null?i:markStart,i);
  if(markStart===null){ markStart=i; $('#mark').textContent=T.markLast; return; }
  setMarking(false); setLoop(true);
 });
