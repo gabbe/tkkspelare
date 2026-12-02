@@ -186,6 +186,39 @@ function fixEndingRepeats(s){
    if(mb[j].alternateEndings>>>n){ m.repeatCount=Math.max(m.repeatCount,n+1); break; }
  });
 }
+function holdFermatas(s){
+ // alphaTab 1.9 draws fermatas but its MIDI generator ignores them, so a held chord
+ // plays in time. Hold each one twice as long: halve the tempo where the fermata beat
+ // starts and restore it where the longest beat under it ends. The tempo changes are
+ // invisible, so no "♩ = 30" appears in the score.
+ const A=alphaTab.model.Automation, mb=s.masterBars;
+ const tempoAt=(m,r,carry)=>{ let t=carry; for(const a of m.tempoAutomations) if(a.ratioPosition<=r) t=a.value; return t; };
+ const add=(m,r,v)=>{ m.tempoAutomations.push(A.buildTempoAutomation(false,r,v,2,false)); m.tempoAutomations.sort((a,b)=>a.ratioPosition-b.ratioPosition); };
+ let carry=s.tempo, n=0;
+ mb.forEach((m,i)=>{
+  const startTempo=carry;
+  if(m.fermata&&m.fermata.size){
+   const len=m.calculateDuration(false);
+   const ends=new Map();   // fermata offset -> end tick of the longest beat starting there
+   s.tracks.forEach(t=>t.staves.forEach(st=>{ const b=st.bars[i]; b&&b.voices.forEach(v=>v.beats.forEach(be=>{
+    if(be.fermata&&m.fermata.has(be.playbackStart)) ends.set(be.playbackStart,Math.max(ends.get(be.playbackStart)||0,be.playbackStart+be.playbackDuration)); }));}));
+   const orig=m.tempoAutomations.slice(), spans=[...ends].sort((a,b)=>a[0]-b[0]);
+   for(const [off,end] of spans){
+    const r0=off/len, r1=end/len;
+    // no restore while another part still holds a fermata (staggered entries)
+    const held=spans.some(([o,e])=>o<end&&e>end);
+    const slow=tempoAt({tempoAutomations:orig},r0,startTempo), back=tempoAt({tempoAutomations:orig},r1-1e-9,startTempo);
+    if(i===0&&!m.tempoAutomations.some(a=>a.ratioPosition===0)) add(m,0,startTempo);
+    add(m,r0,slow/2); n++;
+    if(held){}
+    else if(r1<1-1e-9){ if(!orig.some(a=>Math.abs(a.ratioPosition-r1)<1e-9)) add(m,r1,back); }
+    else if(mb[i+1]&&!mb[i+1].tempoAutomations.some(a=>a.ratioPosition===0)) add(mb[i+1],0,back);
+   }
+   carry=tempoAt({tempoAutomations:orig},1,startTempo);
+  } else carry=tempoAt(m,1,startTempo);
+ });
+ return n;
+}
 function trackNamesOnEverySystem(s){
  // full part names on the first system, short names (S, A, T, B1 ...) on every other.
  // These are properties of the score's stylesheet, not of the settings.
@@ -197,7 +230,7 @@ function trackNamesOnEverySystem(s){
  ss.scoreConfig.barNumber=M.BarNumberDisplay.AllBars;
 }
 api.scoreLoaded.on(s=>{
- score=s; saved=null; fixJumps(s); fixEndingRepeats(s); trackNamesOnEverySystem(s); rememberPrograms(s); $('#preset').value='';
+ score=s; saved=null; fixJumps(s); fixEndingRepeats(s); holdFermatas(s); trackNamesOnEverySystem(s); rememberPrograms(s); $('#preset').value='';
  mix={vol:s.tracks.map(()=>1),mute:s.tracks.map(()=>false),solo:s.tracks.map(()=>false),pan:s.tracks.map(()=>8)};
  api.renderTracks(s.tracks); renderTracks();
  currentFile=$('#file').value||currentFile; paintBookmarks();
